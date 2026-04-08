@@ -1,0 +1,208 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=blue]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.7em}
+\captionsetup[figure]{skip=12pt}
+\newcommand{\fignote}[1]{\caption*{\footnotesize \textit{Notes:} #1}}
+
+\title{AFNS Estimates for the China Government Bond Yield Curve (CGB) and the China Offshore Government Bond Yield Curve (Offshore CGB)}
+\author{}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This note documents the empirical application of the AFNS estimation code in this repository to the CGB and Offshore CGB yield curves.
+\end{abstract}
+
+\section{Model}
+
+This section summarizes the affine arbitrage-free Nelson-Siegel (AFNS) framework developed by Christensen, Diebold, and Rudebusch (2011), which is later used to estimate the China government bond yield curve (CGB) and the China offshore government bond yield curve (Offshore CGB). The objective is to provide a compact description of the econometric setup before turning to the empirical results.
+
+It is useful to begin with the cross-sectional measurement equation. For observed zero-coupon yields at the available maturities $\tau$, the AFNS measurement equation is
+\begin{align}
+y_t(\tau) = a(\tau;\lambda,\Sigma) + B(\tau;\lambda)X_t + e_t,
+\qquad
+e_t \sim N(0,H),
+\label{eq:AFNS measurement}
+\end{align}
+where $a(\tau;\lambda,\Sigma)$ is the AFNS yield-adjustment term required by the no-arbitrage restriction, $\lambda>0$ governs the rate at which the factor loadings decay with maturity, $\Sigma$ is the volatility matrix of the latent factors, and the latent state vector is
+\[
+X_t =
+\begin{bmatrix}
+L_t\\
+S_t\\
+C_t
+\end{bmatrix}.
+\]
+For maturity $\tau$, the corresponding loading matrix is
+\[
+B(\tau) =
+\left[
+1,\
+\frac{1-e^{-\lambda \tau}}{\lambda \tau},\
+\frac{1-e^{-\lambda \tau}}{\lambda \tau} - e^{-\lambda \tau}
+\right].
+\]
+The first loading is constant across maturities, the second declines monotonically from one toward zero, and the third is hump-shaped. Accordingly, $L_t$, $S_t$, and $C_t$ admit the standard interpretation as level, slope, and curvature factors. The level factor loads uniformly across the maturity spectrum and therefore captures parallel shifts in the yield curve. The slope factor loads most heavily at short maturities and decays asymptotically to zero as maturity increases. Accordingly, a larger $S_t$ raises short yields relative to long yields and thus change the slope of the yield curve. The curvature factor loads most heavily at intermediate maturities and only weakly at the very short and very long ends, so it captures changes in the hump-shaped component of the yield curve. Notably, the instantaneous short rate depends on both the level and slope factors:
+\[
+r_t = L_t + S_t.
+\]
+
+
+Under the physical measure $P$, the continuous-time state dynamics are
+\begin{align}
+    dX_t = K^P(\theta^P - X_t)\,dt + \Sigma\, dW_t^P,
+    \label{eq: AFNS State Transition}
+\end{align}
+\noindent where $K^P$ governs mean reversion, $\theta^P$ is the long-run mean, and $W_t^P$ is a three-dimensional Brownian motion under the physical measure. 
+
+Together, \eqref{eq:AFNS measurement} and \eqref{eq: AFNS State Transition} define the state-space representation of the yield curve. The structural AFNS parameter vector consists of $\lambda>0$, $K^P$, $\theta^P$, $\Sigma$, and $H$. Following Christensen and Rudebusch (2012), I estimate a family of AFNS models with diagonal $\Sigma$ and alternative sparse structures for $K^P$. For comparison, I also estimate an independent-factor AFNS with diagonal $K^P$ and diagonal $\Sigma$, as well as a more flexible AFNS with unrestricted $K^P$ and lower-triangular $\Sigma$. All estimation are conducted by maximum likelihood using the Kalman filter. The details are reported in Section~\ref{sec:appendix_estimation_method}. 
+
+Once the model is estimated, the latent level, slope, and curvature factors, together with the structural parameters, can be used to decompose fitted yields into expected short rate and term-premium.
+
+For any maturity $\tau$, the fitted yield is
+\[
+y_t^{\text{fit}}(\tau) = a(\tau) + b(\tau)'X_t.
+\]
+The expected short-rate component is defined as the average expected future path of the instantaneous short rate under the physical measure:
+\[
+ER_t^{(sr)}(\tau) = \frac{1}{\tau}\int_t^{t+\tau} E_t^P[r_u]\,du
+\]
+The term premium is then the residual between the fitted yield and the expected short-rate component:
+\[
+TP_t(\tau) = y_t^{\text{fit}}(\tau) - ER_t^{(sr)}(\tau).
+\]
+That is, the term premium is the difference in expected return between a buy-and-hold strategy for an $\tau$-year government bond and an instantaneous rollover strategy at the risk-free short rate $r_t$.
+
+The forward-rate decomposition is similar. Define the fitted instantaneous forward rate at maturity $\tau$ as
+\[
+f_t^{\text{fit}}(\tau) = \frac{\partial}{\partial \tau}\left[\tau y_t^{\text{fit}}(\tau)\right].
+\]
+The corresponding expected future spot-rate component
+\[
+ER_t^{\text{inst}}(\tau) = E_t^P[r_{t+\tau}].
+\]
+The forward term premium is then defined residually as
+\[
+FTP_t^{\text{inst}}(\tau) = f_t^{\text{fit}}(\tau) - ER_t^{\text{inst}}(\tau).
+\]
+
+
+\section{Data}
+
+The main analysis fits AFNS models separately to the two yield curves listed below. The analysis uses two daily zero-coupon yield panels. Both panels are unbalanced in the maturity dimension, so the estimation is carried out on the observed maturities available for each market on each date.
+
+\begin{itemize}
+\item \textbf{CGB}: daily data from 2006-03-01 to 2026-03-19 with 5,015 observations. The maturity grid runs from 3 months to 600 months.
+\item \textbf{Offshore CGB}: daily data from 2017-12-27 to 2026-03-19 with 2,056 observations. The maturity grid runs from 3 months to 120 months.
+\end{itemize}
+
+\section{Estimation Method}
+\label{sec:appendix_estimation_method}
+
+The preferred AFNS model is estimated first. I begin from a diagonal-$\Sigma$ AFNS specification with unrestricted $K^P$, estimate the model by Kalman-filter maximum likelihood, and then apply a general-to-specific search over off-diagonal elements of $K^P$. I let the preferred sparse structure be selected using a transparent search procedure that combines likelihood-based branching with final information-criterion selection. After selecting the preferred stationary sparse structure, to mitigate the small-sample bias, I impose a unit root property on the level factor as Christensen and Rudebusch (2012) to obtain the final preferred AFNS specification.
+
+\paragraph{Preferred-search procedure.}
+The search is conducted entirely within the diagonal-$\Sigma$ AFNS family, so the cross-factor dependence is introduced through the drift matrix $K^P$ rather than through off-diagonal shock correlations. The implemented algorithm proceeds as follows.
+
+\begin{enumerate}
+\item Start from the stationary diagonal-$\Sigma$ AFNS with all nine elements of $K^P$ free.
+\item At each step, treat the current specification as the parent model and enumerate every admissible one-drop child obtained by setting exactly one currently free off-diagonal element of $K^P$ to zero.
+\item Re-estimate every child specification. Choose the child with the highest restricted-model log likelihood. This is the branch step, which uses restricted-model likelihoods to explore which zero restriction is least costly at each step.
+\item Repeat this procedure until all off-diagonal entries of $K^P$ have been removed, so the search path runs from the unrestricted diagonal-$\Sigma$ model to the diagonal-$K^P$ endpoint while saving all intermediate child fits considered along the way.
+\item After the search path is complete, compare all specifications visited during the search and choose the winner by the information-criterion, BIC first and AIC second.
+\item Finally, impose a unit root in the level factor on the winner specification and re-estimate that specification as the reported Preferred AFNS model. Operationally, this fixes the first row of $K^P$ at zero, removes the free long-run mean of the level factor, and re-estimates the remaining parameters by maximum likelihood.
+\end{enumerate}
+
+This procedure is similar to that used by Christensen and Rudebusch (2012), but the branch decisions use restricted-model likelihoods to explore which zero restriction is least costly at each step, rather than a $t$-stat elimination rule.
+
+\paragraph{Selected preferred $K^P$ masks.}
+It is useful to report the final zero restrictions selected for the preferred AFNS specifications. In both markets, the reported preferred model imposes the level-unit-root restriction, so the first diagonal element satisfies $K^P_{11}=0$. For CGB, the final preferred specification additionally sets $K^P_{13}=0$ and $K^P_{31}=0$, so the free-pattern of $K^P$ is
+\[
+K^P_{\text{CGB}}=
+\begin{bmatrix}
+0 & \ast & 0 \\
+\ast & \ast & \ast \\
+0 & \ast & \ast
+\end{bmatrix}.
+\]
+For Offshore CGB, the preferred search selects $K^P_{12}=0$, $K^P_{13}=0$, $K^P_{21}=0$, and $K^P_{31}=0$, so the final preferred specification is
+\[
+K^P_{\text{Offshore CGB}}=
+\begin{bmatrix}
+0 & 0 & 0 \\
+0 & \ast & \ast \\
+0 & \ast & \ast
+\end{bmatrix}.
+\]
+Here, $\ast$ denotes an unrestricted estimated element. These masks are the ones used in the preferred-model results reported in the main text and in Table \ref{tab:model_selection_forecast}.
+
+I then estimate two benchmark models for comparison. The independent-factor AFNS imposes diagonal $K^P$ and diagonal $\Sigma$, forcing the factors to evolve independently under the physical measure. The unconstrained AFNS allows a full $K^P$ together with a lower-triangular $\Sigma$, providing the most flexible benchmark within the three-factor AFNS class. 
+
+\section{Model Selection and Forecast Evaluation}
+
+\subsection{Model selection}
+Table \ref{tab:model_selection_forecast} summarizes model fit and forecast performance across different models for the two bond markets. For each market, the table reports the independent-factor AFNS, unconstrained AFNS, and preferred AFNS results in separate rows. The fit statistics are the log likelihood, AIC, and BIC. The forecast statistics are the standardized mean forecast error and the standardized root mean square deviation (RMSE) for 12-month-ahead and 24-month-ahead forecasts of the 3-month yield.\\
+
+The preferred AFNS model is the best-performing model for both CGB and Offshore CGB yields by likelihood and, in the reported comparison, also delivers the strongest overall forecast performance across the two markets. As a result, the preferred AFNS model is used for the main analysis and the figures reported in the main text.
+
+\subsection{Three-Month Yield Forecast}
+Figures \ref{fig:forecast_12m_3m_yield_cgb_filtered} and \ref{fig:forecast_12m_3m_yield_offshore_cgb_filtered} report the 12-month-ahead forecasts of the 3-month yield for CGB and Offshore CGB, respectively, together with the realized yields.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/forecast_12m_ahead_3m_yield_china_filtered.png}
+\caption{Forecasts of the 3-Month Yield (CGB)}
+\fignote{This figure reports the realized and predicted 3-month yields in the 12-month-ahead forecast exercise. The realized yield is the 3-month yield observed on a given target date, and the predicted yield is the forecast for that same target date formed 12 months earlier.}
+
+\label{fig:forecast_12m_3m_yield_cgb_filtered}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/section2_target_date_forecast_12m_3m_china_offshore_preferred_afns_filtered.png}
+\caption{Forecasts of the 3-Month Yield (Offshore CGB)}
+\fignote{This figure reports the realized and predicted 3-month yields in the 12-month-ahead forecast exercise. The realized yield is the 3-month yield observed on a given target date, and the predicted yield is the forecast for that same target date formed 12 months earlier.}
+\label{fig:forecast_12m_3m_yield_offshore_cgb_filtered}
+\end{figure}
+
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+Bond Market & Model & Log Likelihood & AIC & BIC & 12M Std.\ Mean FE & 12M Std.\ RMSE & 24M Std.\ Mean FE & 24M Std.\ RMSE \\
+\midrule
+\multirow{3}{*}{CGB}
+& Independent-Factor AFNS & 498894.281 & -997732.563 & -997549.997 & -0.1158 & 1.0935 & -0.3067 & 1.7920 \\
+& Unconstrained AFNS & 499270.312 & -998466.624 & -998225.377 & -0.0226 & 1.0262 & -0.1031 & 1.3167 \\
+& Preferred AFNS & 505550.492 & -1011040.985 & -1010845.379 & -0.0225 & 0.8315 & -0.1497 & 1.0594 \\
+\midrule
+\multirow{3}{*}{Offshore CGB}
+& Independent-Factor AFNS & 133761.949 & -267477.898 & -267348.442 & 0.1191 & 1.3145 & 0.3297 & 1.9564 \\
+& Unconstrained AFNS & 133929.492 & -267794.983 & -267614.871 & 0.0388 & 1.1943 & 0.1040 & 1.2541 \\
+& Preferred AFNS & 137890.252 & -275734.505 & -275605.049 & 0.0874 & 0.9799 & 0.0496 & 0.7261 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Model selection and forecast evaluation across the CGB and Offshore CGB yield curves.}
+\fignote{Standardization is based on the mean and the standard deviation of the realized yield, so these measures are directly comparable across markets and horizons.}
+\label{tab:model_selection_forecast}
+\end{table}
+
+\end{document}
